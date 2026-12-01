@@ -1,53 +1,110 @@
+from pathlib import Path
 import pandas as pd
 
 
+# Construye las tres tablas de rentabilidad, bandas de descuento y segmentos prioritarios.
 def pregunta_01() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """
-    Una cadena de suministros de oficina vende mucho, pero la gerencia
-    sospecha que parte de esas ventas no deja utilidad. El archivo
-    `data/superstore_orders.csv.gz` tiene una fila por línea de pedido, con
-    el número de pedido (`Order ID`), las ventas (`Sales`), la utilidad
-    (`Profit`), el descuento aplicado (`Discount`, como proporción), el
-    segmento del cliente (`Customer Segment`) y la categoría del producto
-    (`Product Category`). Una utilidad negativa significa que la línea se
-    vendió con pérdida.
+    input_path = Path("data/superstore_orders.csv.gz")
+    submission_dir = Path("submission")
 
-    Use estas definiciones:
+    # El archivo usa punto y coma como delimitador y coma como separador decimal europeo.
+    dataframe = pd.read_csv(input_path, sep=";", decimal=",")
 
-    - Margen (`profit_margin`): utilidad sobre ventas.
-    - Línea con pérdida: una línea cuya utilidad es negativa.
-    - `loss_line_rate`: la proporción de líneas con pérdida.
-    - `lost_profit`: la suma de las pérdidas de las líneas con pérdida,
-      escrita como número positivo.
-    - Rango de descuento (`discount_band`): `0%` si no hubo descuento,
-      `1%-5%` si fue mayor que 0 y hasta 5 %, `6%-10%` si fue mayor que 5 % y
-      hasta 10 %, y `más de 10%` en otro caso.
+    # Se calculan indicadores auxiliares una sola vez para reutilizarlos en las tres agregaciones.
+    dataframe["is_loss"] = dataframe["Profit"] < 0
+    dataframe["loss_amount"] = (-dataframe["Profit"]).clip(lower=0)
 
-    Genere tres archivos en `submission/`, sin el índice de Pandas y con las
-    columnas en el orden indicado:
+    total_lines = int(len(dataframe))
+    total_orders = int(dataframe["Order ID"].nunique())
+    total_sales = float(dataframe["Sales"].sum())
+    total_profit = float(dataframe["Profit"].sum())
+    total_loss_lines = int(dataframe["is_loss"].sum())
+    total_lost_profit = float(dataframe["loss_amount"].sum())
 
-    1. `profitability_summary.csv`, con una sola fila: `lines` (cantidad de
-       líneas), `orders` (pedidos distintos), `sales`, `profit`,
-       `profit_margin`, `loss_lines` (cantidad de líneas con pérdida),
-       `loss_line_rate` y `lost_profit`.
+    summary = pd.DataFrame(
+        [
+            {
+                "lines": total_lines,
+                "orders": total_orders,
+                "sales": total_sales,
+                "profit": total_profit,
+                "profit_margin": total_profit / total_sales,
+                "loss_lines": total_loss_lines,
+                "loss_line_rate": total_loss_lines / total_lines,
+                "lost_profit": total_lost_profit,
+            }
+        ]
+    )
 
-    2. `discount_summary.csv`, con una fila por rango de descuento, en el
-       orden en que se definieron arriba: `discount_band`, `lines`, `sales`,
-       `profit`, `profit_margin`, `loss_line_rate` y `lost_profit`.
+    # Se discretiza el descuento en categorias ordenadas para preservar el orden de negocio.
+    band_labels = ["0%", "1%-5%", "6%-10%", "más de 10%"]
+    dataframe["discount_band"] = pd.cut(
+        dataframe["Discount"],
+        bins=[-1e-9, 0.0, 0.05, 0.10, float("inf")],
+        labels=band_labels,
+        right=True,
+    )
 
-    3. `priority_segments.csv`, con los cinco segmentos segmento–categoría
-       que más utilidad pierden: `Customer Segment`, `Product Category`,
-       `lines`, `sales`, `profit`, `profit_margin` y `lost_profit`. Considere
-       solamente segmentos con al menos 100 líneas y ordénelos por
-       `lost_profit` de mayor a menor.
+    discount_summary = (
+        dataframe.groupby("discount_band", observed=False)
+        .agg(
+            lines=("Order ID", "size"),
+            sales=("Sales", "sum"),
+            profit=("Profit", "sum"),
+            loss_line_rate=("is_loss", "mean"),
+            lost_profit=("loss_amount", "sum"),
+        )
+        .reset_index()
+    )
+    discount_summary["profit_margin"] = (
+        discount_summary["profit"] / discount_summary["sales"]
+    )
+    discount_summary = discount_summary[
+        [
+            "discount_band",
+            "lines",
+            "sales",
+            "profit",
+            "profit_margin",
+            "loss_line_rate",
+            "lost_profit",
+        ]
+    ]
 
-    La función también debe retornar las tres tablas, en el mismo orden.
+    segments = (
+        dataframe.groupby(["Customer Segment", "Product Category"], as_index=False)
+        .agg(
+            lines=("Order ID", "size"),
+            sales=("Sales", "sum"),
+            profit=("Profit", "sum"),
+            lost_profit=("loss_amount", "sum"),
+        )
+    )
+    segments["profit_margin"] = segments["profit"] / segments["sales"]
 
-    Ejemplo del formato de `discount_summary.csv`:
+    # Se filtran segmentos con volumen representativo y se priorizan por mayor perdida acumulada.
+    priority_segments = (
+        segments.loc[segments["lines"] >= 100]
+        .sort_values("lost_profit", ascending=False)
+        .head(5)
+        .reset_index(drop=True)[
+            [
+                "Customer Segment",
+                "Product Category",
+                "lines",
+                "sales",
+                "profit",
+                "profit_margin",
+                "lost_profit",
+            ]
+        ]
+    )
 
-        discount_band,lines,sales,profit,profit_margin,loss_line_rate,...
-        0%,166,170539.05,29472.3789,0.1728,0.488,...
-        ...
-    """
+    submission_dir.mkdir(parents=True, exist_ok=True)
+    summary.to_csv(submission_dir / "profitability_summary.csv", index=False)
+    discount_summary.to_csv(submission_dir / "discount_summary.csv", index=False)
+    priority_segments.to_csv(
+        submission_dir / "priority_segments.csv", index=False
+    )
 
-    raise NotImplementedError
+    return summary, discount_summary, priority_segments

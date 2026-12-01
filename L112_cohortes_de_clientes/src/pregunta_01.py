@@ -1,47 +1,91 @@
+from pathlib import Path
+import matplotlib
+
+# Se fija el backend no interactivo Agg para renderizar imagenes sin entorno grafico en CI.
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import pandas as pd
+import seaborn as sns
 
 
+# Genera el mapa de calor de retencion porcentual dejando vacios los periodos no observables.
+def _save_retention_heatmap(retention_df, output_path):
+    pivot_pct = (
+        retention_df.pivot(
+            index="cohort_month",
+            columns="period_index",
+            values="retention_rate",
+        )
+        * 100.0
+    )
+
+    fig, axis = plt.subplots(figsize=(10, 6))
+    sns.heatmap(
+        pivot_pct,
+        annot=True,
+        fmt=".1f",
+        cmap="Blues",
+        cbar_kws={"label": "Retencion (%)"},
+        ax=axis,
+    )
+    axis.set_title("Retencion de clientes por cohorte mensual (%)")
+    axis.set_xlabel("Periodo (meses desde la primera compra)")
+    axis.set_ylabel("Cohorte de adquisicion")
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=150)
+    # Se cierra la figura explicitamente para liberar memoria al finalizar el renderizado.
+    plt.close(fig)
+
+
+# Construye la tabla de retencion por cohortes mensuales y guarda CSV y heatmap en submission.
 def build_cohort_analysis() -> pd.DataFrame:
-    """
-    Una tienda quiere saber si sus clientes vuelven a comprar después de su
-    primera compra. Para responder, agrupe a los clientes en cohortes según
-    el mes de su primera compra y mida, mes a mes, qué proporción de cada
-    cohorte vuelve a comprar. Use `data/sales.csv.gz`, que tiene una fila por
-    orden con su cliente (`CustomerID`) y su fecha (`OrderDate`).
+    input_path = Path("data/sales.csv.gz")
+    submission_dir = Path("submission")
 
-    Use estas definiciones:
+    dataframe = pd.read_csv(input_path)
+    order_period = pd.to_datetime(dataframe["OrderDate"]).dt.to_period("M")
 
-    - `cohort_month`: el mes de la primera compra del cliente, escrito como
-      `AAAA-MM`.
-    - `period_index`: los meses transcurridos desde `cohort_month`; es 0 en el
-      mes de la primera compra, 1 en el mes siguiente, y así sucesivamente.
-    - `active_customers`: la cantidad de clientes distintos de la cohorte que
-      compraron en ese período.
-    - `cohort_size`: la cantidad de clientes de la cohorte, es decir, sus
-      clientes activos en el período 0.
-    - `retention_rate`: `active_customers` sobre `cohort_size`.
+    # Se asigna a cada cliente el mes de su primera compra como cohorte de adquisicion.
+    cohort_period = order_period.groupby(dataframe["CustomerID"]).transform("min")
+    dataframe["cohort_month"] = cohort_period.astype(str)
+    # Se calcula la diferencia en meses enteros entre cada compra y el mes de adquisicion.
+    dataframe["period_index"] = (order_period - cohort_period).apply(
+        lambda offset: offset.n
+    )
 
-    Genere dos archivos en `submission/`:
+    retention = (
+        dataframe.groupby(["cohort_month", "period_index"], as_index=False)[
+            "CustomerID"
+        ]
+        .nunique()
+        .rename(columns={"CustomerID": "active_customers"})
+        .sort_values(["cohort_month", "period_index"])
+        .reset_index(drop=True)
+    )
 
-    1. `cohort_retention.csv`, sin el índice de Pandas, con las columnas
-       `cohort_month`, `period_index`, `active_customers`, `cohort_size` y
-       `retention_rate`, y una fila por cada combinación cohorte–período
-       observada, ordenadas por cohorte y período.
+    # El tamano inicial de cada cohorte corresponde a los clientes activos en el periodo 0.
+    cohort_sizes = retention.loc[
+        retention["period_index"] == 0, ["cohort_month", "active_customers"]
+    ].rename(columns={"active_customers": "cohort_size"})
 
-    2. `cohort_retention_heatmap.png`, un mapa de calor de `retention_rate`
-       con una fila por cohorte (eje vertical) y una columna por período
-       (eje horizontal). Muestre los valores como porcentajes. Los períodos
-       que todavía no se pueden observar para una cohorte no significan
-       retención cero: déjelos vacíos en el mapa.
+    retention = retention.merge(cohort_sizes, on="cohort_month", how="left")
+    retention["retention_rate"] = (
+        retention["active_customers"] / retention["cohort_size"]
+    )
+    retention = retention[
+        [
+            "cohort_month",
+            "period_index",
+            "active_customers",
+            "cohort_size",
+            "retention_rate",
+        ]
+    ]
 
-    La función también debe retornar la tabla de retención.
+    submission_dir.mkdir(parents=True, exist_ok=True)
+    retention.to_csv(submission_dir / "cohort_retention.csv", index=False)
+    _save_retention_heatmap(
+        retention, submission_dir / "cohort_retention_heatmap.png"
+    )
 
-    Ejemplo del formato de `cohort_retention.csv`:
-
-        cohort_month,period_index,active_customers,cohort_size,retention_rate
-        2022-01,0,100,100,1.0
-        2022-01,1,26,100,0.26
-        ...
-    """
-
-    raise NotImplementedError
+    return retention
