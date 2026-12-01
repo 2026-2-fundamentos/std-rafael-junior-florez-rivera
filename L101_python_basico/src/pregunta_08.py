@@ -1,12 +1,21 @@
+from collections import defaultdict
+import gzip
+from pathlib import Path
+
+
+# Agrupa las letras unicas ordenadas alfabeticamente asociadas a cada valor de la segunda columna.
 def pregunta_08():
-    """
-    Repita la pregunta 7, pero ahora cada lista de letras debe contener cada
-    letra una sola vez y estar ordenada alfabéticamente. Retorne una lista de
-    tuplas `(valor, letras)` ordenada por el valor.
+    data_path = Path("data/data.csv.gz")
+    letters_by_value = defaultdict(set)
 
-    Ejemplo del formato de la respuesta:
+    # Se usa un conjunto para eliminar duplicados de letras por cada valor numerico.
+    with gzip.open(data_path, mode="rt", encoding="utf-8") as file:
+        for line in file:
+            columns = line.strip().split("\t")
+            letters_by_value[int(columns[1])].add(columns[0])
 
-        [(0, ["C"]), (1, ["B", "E"]), (2, ["A", "E"]), ...]
-    """
-
-    raise NotImplementedError
+    # Se ordenan tanto las claves numericas como las listas de letras resultantes.
+    return [
+        (value, sorted(letters))
+        for value, letters in sorted(letters_by_value.items())
+    ]

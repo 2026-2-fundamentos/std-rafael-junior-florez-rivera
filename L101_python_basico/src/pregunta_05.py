@@ -1,12 +1,21 @@
+from collections import defaultdict
+import gzip
+from pathlib import Path
+
+
+# Obtiene el valor maximo y minimo de la segunda columna para cada letra de la primera columna.
 def pregunta_05():
-    """
-    Para cada letra de la primera columna (`letter`), encuentre el valor
-    máximo y el valor mínimo de la segunda columna (`value`). Retorne una lista
-    de tuplas `(letra, máximo, mínimo)` ordenada alfabéticamente por la letra.
+    data_path = Path("data/data.csv.gz")
+    values_by_letter = defaultdict(list)
 
-    Ejemplo del formato de la respuesta:
+    # Se agrupan los valores por letra para calcular maximo y minimo de forma clara al final.
+    with gzip.open(data_path, mode="rt", encoding="utf-8") as file:
+        for line in file:
+            columns = line.strip().split("\t")
+            values_by_letter[columns[0]].append(int(columns[1]))
 
-        [("A", 9, 2), ("B", 9, 1), ...]
-    """
-
-    raise NotImplementedError
+    # Se retorna (letra, maximo, minimo) ordenado alfabeticamente segun el orden solicitado.
+    return [
+        (letter, max(values), min(values))
+        for letter, values in sorted(values_by_letter.items())
+    ]

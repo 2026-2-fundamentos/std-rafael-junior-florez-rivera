@@ -1,11 +1,17 @@
+import gzip
+from pathlib import Path
+
+
+# Calcula la suma total de la segunda columna del archivo comprimido usando solo biblioteca estandar.
 def pregunta_01():
-    """
-    Calcule la suma de los valores de la segunda columna (`value`) del
-    archivo `data/data.csv.gz` y retorne el resultado como un número entero.
+    data_path = Path("data/data.csv.gz")
+    total = 0
 
-    Ejemplo del formato de la respuesta:
+    # Se abre en modo texto UTF-8 para leer linea por linea sin descomprimir en disco.
+    with gzip.open(data_path, mode="rt", encoding="utf-8") as file:
+        for line in file:
+            # Se separa por tabulador porque el archivo no tiene encabezado y usa TSV.
+            columns = line.strip().split("\t")
+            total += int(columns[1])
 
-        214
-    """
-
-    raise NotImplementedError
+    return total

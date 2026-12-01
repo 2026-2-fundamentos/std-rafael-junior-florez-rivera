@@ -1,14 +1,18 @@
+from collections import defaultdict
+import gzip
+from pathlib import Path
+
+
+# Agrupa las letras de la primera columna por cada valor entero de la segunda conservando el orden.
 def pregunta_07():
-    """
-    Para cada valor distinto de la segunda columna (`value`), construya la
-    lista de letras de la primera columna (`letter`) que aparecen con ese
-    valor. Conserve las letras repetidas y el orden en que aparecen en el
-    archivo. Retorne una lista de tuplas `(valor, letras)` ordenada por el
-    valor.
+    data_path = Path("data/data.csv.gz")
+    letters_by_value = defaultdict(list)
 
-    Ejemplo del formato de la respuesta:
+    # Se usa una lista para preservar repeticiones y el orden exacto de aparicion en el archivo.
+    with gzip.open(data_path, mode="rt", encoding="utf-8") as file:
+        for line in file:
+            columns = line.strip().split("\t")
+            letters_by_value[int(columns[1])].append(columns[0])
 
-        [(0, ["C"]), (1, ["E", "B", "E"]), (2, ["A", "E"]), ...]
-    """
-
-    raise NotImplementedError
+    # Se ordena numericamente por el valor entero de la clave.
+    return sorted(letters_by_value.items())

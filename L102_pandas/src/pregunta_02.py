@@ -1,11 +1,8 @@
+from pathlib import Path
+import pandas as pd
+
+
+# Retorna la cantidad de columnas de tbl0.tsv como entero estandar de Python.
 def pregunta_02():
-    """
-    ¿Cuántas columnas tiene la tabla `data/tbl0.tsv`? Retorne la cantidad
-    como un número entero.
-
-    Ejemplo del formato de la respuesta:
-
-        4
-    """
-
-    raise NotImplementedError
+    dataframe = pd.read_csv(Path("data/tbl0.tsv"), sep="\t")
+    return int(dataframe.shape[1])

@@ -1,12 +1,20 @@
+from collections import defaultdict
+import gzip
+from pathlib import Path
+
+
+# Suma todos los valores numericos de la quinta columna agrupados por la letra de la primera columna.
 def pregunta_12():
-    """
-    Para cada letra de la primera columna (`letter`), sume todos los valores
-    numéricos de los pares `clave:valor` de la quinta columna (`metrics`).
-    Retorne un diccionario `{letra: suma}` con las letras en orden alfabético.
+    data_path = Path("data/data.csv.gz")
+    totals_by_letter = defaultdict(int)
 
-    Ejemplo del formato de la respuesta:
+    with gzip.open(data_path, mode="rt", encoding="utf-8") as file:
+        for line in file:
+            columns = line.strip().split("\t")
+            letter = columns[0]
+            # Se suman todos los valores enteros de los pares clave:valor de la fila actual.
+            row_sum = sum(int(item.split(":")[1]) for item in columns[4].split(","))
+            totals_by_letter[letter] += row_sum
 
-        {"A": 177, "B": 187, "C": 114, ...}
-    """
-
-    raise NotImplementedError
+    # Se devuelve el diccionario con claves ordenadas alfabeticamente.
+    return dict(sorted(totals_by_letter.items()))

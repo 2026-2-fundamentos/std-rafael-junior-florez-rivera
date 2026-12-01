@@ -1,16 +1,9 @@
+from pathlib import Path
+import pandas as pd
+
+
+# Cuenta la cantidad de registros por categoria de c1 en tbl0.tsv.
 def pregunta_03():
-    """
-    Usando `data/tbl0.tsv`, cuente cuántos registros hay para cada categoría
-    de la columna `c1`. Retorne una Serie de Pandas cuyo índice son las
-    categorías, en orden alfabético, y cuyos valores son las cantidades.
-
-    Ejemplo del formato de la respuesta:
-
-        c1
-        A     8
-        B     7
-        C     5
-        ...
-    """
-
-    raise NotImplementedError
+    dataframe = pd.read_csv(Path("data/tbl0.tsv"), sep="\t")
+    # Se usa groupby con size porque ordena automaticamente el indice c1 alfabeticamente.
+    return dataframe.groupby("c1").size()

@@ -1,13 +1,20 @@
+from collections import defaultdict
+import gzip
+from pathlib import Path
+
+
+# Suma la segunda columna para cada codigo presente en la cuarta columna del archivo.
 def pregunta_11():
-    """
-    La cuarta columna (`codes`) contiene letras minúsculas separadas por
-    comas. Para cada una de esas letras, sume los valores de la segunda
-    columna (`value`) de los registros en los que aparece. Retorne un
-    diccionario `{letra: suma}` con las letras en orden alfabético.
+    data_path = Path("data/data.csv.gz")
+    totals_by_code = defaultdict(int)
 
-    Ejemplo del formato de la respuesta:
+    with gzip.open(data_path, mode="rt", encoding="utf-8") as file:
+        for line in file:
+            columns = line.strip().split("\t")
+            value = int(columns[1])
+            # Cada codigo listado en la fila recibe el aporte completo de la columna numerica.
+            for code in columns[3].split(","):
+                totals_by_code[code] += value
 
-        {"a": 122, "b": 49, "c": 91, ...}
-    """
-
-    raise NotImplementedError
+    # Se ordenan las claves alfabeticamente para cumplir con la estructura esperada.
+    return dict(sorted(totals_by_code.items()))

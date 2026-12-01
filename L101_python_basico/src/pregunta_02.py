@@ -1,12 +1,18 @@
+from collections import Counter
+import gzip
+from pathlib import Path
+
+
+# Cuenta cuantas filas corresponden a cada letra de la primera columna en orden alfabetico.
 def pregunta_02():
-    """
-    Cuente cuántos registros hay para cada letra de la primera columna
-    (`letter`). Retorne una lista de tuplas `(letra, cantidad)` ordenada
-    alfabéticamente por la letra.
+    data_path = Path("data/data.csv.gz")
+    counts = Counter()
 
-    Ejemplo del formato de la respuesta:
+    # Se usa Counter para acumular frecuencias en una sola pasada sobre el archivo.
+    with gzip.open(data_path, mode="rt", encoding="utf-8") as file:
+        for line in file:
+            letter = line.strip().split("\t")[0]
+            counts[letter] += 1
 
-        [("A", 8), ("B", 7), ("C", 5), ...]
-    """
-
-    raise NotImplementedError
+    # Se ordena por clave para garantizar salida determinista en formato de tuplas.
+    return sorted(counts.items())

@@ -1,12 +1,9 @@
+from pathlib import Path
+import pandas as pd
+
+
+# Retorna los valores unicos de c4 en tbl1.tsv convertidos a mayusculas y ordenados.
 def pregunta_06():
-    """
-    Usando `data/tbl1.tsv`, obtenga los valores distintos de la columna `c4`,
-    conviértalos a mayúsculas y retórnelos como una lista ordenada
-    alfabéticamente.
-
-    Ejemplo del formato de la respuesta:
-
-        ["A", "B", "C", "D", "E", "F", "G"]
-    """
-
-    raise NotImplementedError
+    dataframe = pd.read_csv(Path("data/tbl1.tsv"), sep="\t")
+    # Se normaliza a mayusculas antes de ordenar para cumplir con el formato requerido.
+    return sorted(dataframe["c4"].str.upper().unique().tolist())

@@ -1,16 +1,23 @@
+from collections import defaultdict
+import gzip
+from pathlib import Path
+
+
+# Calcula el minimo y maximo por clave dentro de los pares clave:valor de la quinta columna.
 def pregunta_06():
-    """
-    La quinta columna (`metrics`) contiene pares `clave:valor` separados por
-    comas. Para cada clave, encuentre el valor mínimo y el valor máximo que
-    aparecen en todo el archivo. Retorne una lista de tuplas
-    `(clave, mínimo, máximo)` ordenada alfabéticamente por la clave.
+    data_path = Path("data/data.csv.gz")
+    values_by_key = defaultdict(list)
 
-    Observe que el orden es mínimo y luego máximo, al contrario de la
-    pregunta 5.
+    with gzip.open(data_path, mode="rt", encoding="utf-8") as file:
+        for line in file:
+            metrics_field = line.strip().split("\t")[4]
+            # Cada registro guarda pares separados por coma que se dividen por dos puntos.
+            for item in metrics_field.split(","):
+                key, raw_value = item.split(":")
+                values_by_key[key].append(int(raw_value))
 
-    Ejemplo del formato de la respuesta:
-
-        [("aaa", 1, 9), ("bbb", 1, 9), ...]
-    """
-
-    raise NotImplementedError
+    # Se entrega (clave, minimo, maximo) ordenado por clave porque el enunciado pide minimo primero.
+    return [
+        (key, min(values), max(values))
+        for key, values in sorted(values_by_key.items())
+    ]
